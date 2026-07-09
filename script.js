@@ -37,7 +37,9 @@ const heroTitle = document.querySelector("#hero-title");
 const heroDescription = document.querySelector("#hero-description");
 const heroImage = document.querySelector("#hero-image");
 const heroMobileSource = document.querySelector("#hero-mobile-source");
+const sliderStatus = document.querySelector("#slider-status");
 const sliderButtons = document.querySelectorAll(".slider-btn");
+const navigationLinks = [...navigation.querySelectorAll("a")];
 
 let currentSlideIndex = 0;
 
@@ -49,6 +51,7 @@ function renderSlide(index) {
   heroImage.src = slide.desktopImage;
   heroImage.alt = slide.alt;
   heroMobileSource.srcset = slide.mobileImage;
+  sliderStatus.textContent = `Slide ${index + 1} of ${slides.length}: ${slide.title}`;
 }
 
 function goToNextSlide() {
@@ -72,6 +75,18 @@ function handleSliderClick(event) {
   goToPreviousSlide();
 }
 
+function handleSliderKeydown(event) {
+  if (event.key === "ArrowRight") {
+    event.preventDefault();
+    goToNextSlide();
+  }
+
+  if (event.key === "ArrowLeft") {
+    event.preventDefault();
+    goToPreviousSlide();
+  }
+}
+
 function openMenu() {
   body.classList.add("menu-open");
   navigation.dataset.visible = "true";
@@ -82,7 +97,9 @@ function openMenu() {
   menuIcon.src = "./images/icon-close.svg";
 }
 
-function closeMenu() {
+function closeMenu({ restoreFocus = false } = {}) {
+  const wasOpen = menuButton.getAttribute("aria-expanded") === "true";
+
   body.classList.remove("menu-open");
   navigation.dataset.visible = "false";
   pageScrim.hidden = true;
@@ -90,13 +107,17 @@ function closeMenu() {
   menuButton.setAttribute("aria-expanded", "false");
   menuButton.setAttribute("aria-label", "Open navigation menu");
   menuIcon.src = "./images/icon-hamburger.svg";
+
+  if (wasOpen && restoreFocus) {
+    menuButton.focus();
+  }
 }
 
 function toggleMenu() {
   const isOpen = menuButton.getAttribute("aria-expanded") === "true";
 
   if (isOpen) {
-    closeMenu();
+    closeMenu({ restoreFocus: true });
     return;
   }
 
@@ -104,8 +125,26 @@ function toggleMenu() {
 }
 
 function handleEscapeKey(event) {
-  if (event.key === "Escape") {
-    closeMenu();
+  if (event.key === "Escape" && body.classList.contains("menu-open")) {
+    closeMenu({ restoreFocus: true });
+  }
+}
+
+function trapMenuFocus(event) {
+  if (event.key !== "Tab" || !body.classList.contains("menu-open")) {
+    return;
+  }
+
+  const focusableElements = [menuButton, ...navigationLinks];
+  const firstElement = focusableElements[0];
+  const lastElement = focusableElements.at(-1);
+
+  if (event.shiftKey && document.activeElement === firstElement) {
+    event.preventDefault();
+    lastElement.focus();
+  } else if (!event.shiftKey && document.activeElement === lastElement) {
+    event.preventDefault();
+    firstElement.focus();
   }
 }
 
@@ -117,11 +156,13 @@ function closeMenuOnLargeScreen(event) {
 
 sliderButtons.forEach((button) => {
   button.addEventListener("click", handleSliderClick);
+  button.addEventListener("keydown", handleSliderKeydown);
 });
 
 menuButton.addEventListener("click", toggleMenu);
-pageScrim.addEventListener("click", closeMenu);
+pageScrim.addEventListener("click", () => closeMenu({ restoreFocus: true }));
 document.addEventListener("keydown", handleEscapeKey);
+document.addEventListener("keydown", trapMenuFocus);
 
 navigation.addEventListener("click", (event) => {
   if (event.target.closest("a")) {
@@ -134,3 +175,10 @@ desktopMediaQuery.addEventListener("change", closeMenuOnLargeScreen);
 
 navigation.dataset.visible = "false";
 renderSlide(currentSlideIndex);
+
+slides.slice(1).forEach(({ desktopImage, mobileImage }) => {
+  [desktopImage, mobileImage].forEach((source) => {
+    const image = new Image();
+    image.src = source;
+  });
+});
